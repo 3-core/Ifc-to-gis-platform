@@ -51,7 +51,7 @@ function fileUpload() {
 
         var timer;
         clearTimeout(timer);
-        timer = setTimeout("lasActivate()", 7000); //7초 뒤 함수 실행
+        timer = setTimeout("lasActivate()", 3000); //7초 뒤 함수 실행
 
     } else {
         if (fileInput.files.length > 0) {

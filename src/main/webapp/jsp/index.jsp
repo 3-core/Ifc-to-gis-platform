@@ -306,6 +306,31 @@
 
                 let previousNode;
                 let previousColor;
+                let isLengthMode = false;  // model-change-button이 눌렸는지 여부
+
+                function loadScript(src, id) {
+                    console.log("📦 로드할 스크립트:", src);  // 추가
+                    if (!src) {
+                        console.error("❌ 잘못된 src 값:", src);
+                        return;
+                    }
+
+                    const oldScript = document.getElementById(id);
+                    if (oldScript) oldScript.remove();
+
+                    const script = document.createElement("script");
+                    script.src = `${contextPath}/public/data/${src}`;
+                    script.id = id;
+                    script.onload = () => console.log(`${src} 로드 완료`);
+                    document.body.appendChild(script);
+                }
+
+                document.getElementById("model-change-button").addEventListener("click", function () {
+                  isLengthMode = !isLengthMode;  // toggle 방식
+                  console.log("길이 모드:", isLengthMode ? "ON" : "OFF");
+                });
+
+
                 // Property Click Handler
                 const handler = new Ditap.ScreenSpaceEventHandler(viewer.canvas);
                 handler.setInputAction(async function (event) {
@@ -320,39 +345,63 @@
                         const guid = pickObject.detail.node._name;
                         const node = pickObject.detail.node;
 
-                        if(pickObject.id != "lx_model"){
-
+                        if (pickObject.id != "lx_model") {
                             handleNodeFocus(node);
 
-                            //const URL = "http://localhost:8000/ifc/properties/" + guid;
+                            let dataItem = null;
 
-                            const URL = "http://office.heliosen.co.kr:8000/ifc/properties/" + guid;
-                           
-                            axios.get(URL)
-                                .then(function (response) {
-                                    const propertyData = {
-                                        property: response.data.element_property,
-                                        pset: response.data.pset_property
-                                    };
+                            const currentTypeTree = isLengthMode ? typeTreeDataLength : typeTreeData;
+                            const currentFloorTree = isLengthMode ? floorTreeDataLength : floorTreeData;
 
-                                    document.getElementById('property-section').innerHTML = '';
-                                    document.getElementById('pset-section').innerHTML = '';
-
-                                    document.getElementById('h2-property').style.display = "block";
-                                    document.getElementById('h2-pset').style.display = "block";
-
-                                    document.getElementById('tree-container').style.display = "block";
-                                    document.getElementById('floor-tree-container').style.display = "block";
-                                    displaySectionData(propertyData.property, "property-section");
-                                    displaySectionData(propertyData.pset, "pset-section");
-
-                                    highlightNodeByGuid(guid);
-                                    showPropertyModal();
-                                })
-                                .catch(function (error) {
-                                    console.error(error);
+                            if (typeof currentTypeTree !== "undefined") {
+                                dataItem = currentTypeTree.tree.find(item => item.guid === guid);
+                            }
+                            if (!dataItem && typeof currentFloorTree !== "undefined") {
+                                currentFloorTree.tree.forEach(item => {
+                                    if (item.children && item.children.length > 0) {
+                                        const child = item.children.find(child => child.guid === guid);
+                                        if (child) {
+                                            dataItem = child;
+                                        }
+                                    }
                                 });
                             }
+
+
+                            if (dataItem) {
+                                // ✅ 속성 정보는 propertyDataByGuid에서 가져옴
+                                const fromProperties = (isLengthMode ? propertyDataByGuidLength : propertyDataByGuid)?.[guid];
+                                console.log("fromProperties:",fromProperties)
+
+                                const propertyData = {
+                                    property: fromProperties?.property || {
+                                        Name: dataItem.name,
+                                        Type: dataItem.type,
+                                        ObjectType: dataItem.object_type
+                                    },
+                                    pset: fromProperties?.pset || {}
+                                };
+
+                                document.getElementById('property-section').innerHTML = '';
+                                document.getElementById('pset-section').innerHTML = '';
+
+                                document.getElementById('h2-property').style.display = "block";
+                                document.getElementById('h2-pset').style.display = "block";
+                                document.getElementById('tree-container').style.display = "block";
+                                document.getElementById('floor-tree-container').style.display = "block";
+
+                                displaySectionData(propertyData.property, "property-section");
+                                displaySectionData(propertyData.pset, "pset-section");
+
+                                highlightNodeByGuid(guid);
+                                showPropertyModal();
+                            } else {
+                                console.error("해당 GUID를 sample js에서 찾을 수 없습니다." + guid);
+                            }
+
+
+                        }
+
                     }
 
                 }, Ditap.ScreenSpaceEventType.LEFT_CLICK);
@@ -368,8 +417,6 @@
                 }, Ditap.ScreenSpaceEventType.RIGHT_CLICK);
 
                 // rectangle
-
-
                 var selector;
                 var rectangleSelector = new Cesium.Rectangle();
                 var screenSpaceRectEventHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -502,7 +549,17 @@
                 });
 
             </script>
+            <script>
+              const contextPath = "${pageContext.request.contextPath}";
+            </script>
             <script src="${pageContext.request.contextPath}/js/NonSpatial/searchAdmin.js"/>
+            <script src="${pageContext.request.contextPath}/public/data/sample_type.js"></script>
+            <script src="${pageContext.request.contextPath}/public/data/sample_floor.js"></script>
+            <script src="${pageContext.request.contextPath}/public/data/sample_type_length.js"></script>
+            <script src="${pageContext.request.contextPath}/public/data/sample_floor_length.js"></script>
+            <script src="${pageContext.request.contextPath}/public/data/propertyDataByGuid.js"></script>
+            <script src="${pageContext.request.contextPath}/public/data/propertyDataByGuidLength.js"></script>
+
     </body>
 
     </html>
